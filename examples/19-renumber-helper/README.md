@@ -39,13 +39,14 @@ New to scripts? See [How to run a script](../../docs/running-scripts.md).
 - Some parameters only apply to some types. The device-only option is disabled for the others.
 - Terminals use the Number terminals dialog's usual choices: scheme Numeric, page-based, potential terminals (PE, N, SH) left as they are, multiple terminals numbered the same, letters kept. The script passes the scheme by its internal name, `Numerisch`; the name shown in the dialog is not accepted there.
 - The start value and step also apply to pages, terminals and cables, as Eplan documents.
+- Connections are numbered with the connection numbering scheme the project already uses (the service behind Connections > Number), so start and step are greyed out for them. Select connections in the Connections navigator, or leave the box unticked to number them all.
 - Whether you can undo the result depends on Eplan. Work on a copy.
 
 ## Compatibility
 
 | Eplan version | Compiles | Run in Eplan |
 |---------------|----------|--------------|
-| 2026.0.3 | Yes | Yes (pages, cables, devices and terminals changed as expected; connections ran but showed no change) |
+| 2026.0.3 | Yes | Yes (pages, cables, devices, terminals and connections changed as expected; the connection code was run without the window) |
 | 2027.0.3 | Yes | Not yet run in Eplan 2027 |
 
 Checked in Eplan 2026 on a copy of a demo project: the button stayed disabled until the 'working on a copy' box was checked, the confirmation described exactly what would happen (pages, only the selected ones, start 100, step 10), and after Yes the three selected pages were renumbered /100, /110 and /120 while the other pages kept their numbers. A later run (2026-11-07) tried the other types on the same copy, each with 'only the objects I have selected' and one object selected in its navigator, and the confirmation described each one correctly. Cables: cable CBL1 became CBL50 (start 50, step 5) and the other cables kept their names. Devices (one device, all tags, start 200), terminals (one terminal, start 20) and connections (one connection, start 700): Eplan reported 'The renumber action finished' with no error, but the name shown in the navigator did not change, so an effect was not confirmed for these three. Those are one-object tests; whether they change anything depends on the project's numbering scheme, and 'only tags that still contain a ?' for devices was not tried because the demo has no such tags.
@@ -57,6 +58,8 @@ Terminals were tested once more on a real 7-terminal strip on the same day: one 
 The script was then changed to number terminals through the service behind Devices > Terminals > Number. Checked in Eplan 2026 on 2026-12-04 on the same strip of the demo copy, selected in the Terminal strips navigator: start 10 gave 10 to 16 and the report said 7 terminals got a new number; a second run with start 1 gave 1 to 7 again. A script that lists every terminal of the project showed no other terminal changed.
 
 Later the same day: with nothing selected the script said so and changed nothing. With one terminal selected on the page, an early version renumbered the whole strip and reported only one change; the script now numbers single terminals on their own (only a selected strip is numbered as a whole) and counts changes across the whole project. After that fix, one terminal selected on the page and start 40 changed only that terminal (4 became 40), and the strip selected in the navigator with start 1 changed it back; the report said 1 terminal got a new number both times.
+
+Connections were changed the same way on 2026-12-04, because the renumber action showed no change for them either: the script now calls the service behind Connections > Number with the project's current scheme. Checked in Eplan 2026 on the demo copy by running that code without the window: one connection was given the made-up number TEST999, then numbered on its own; it got the number the scheme gives it, and none of the other 761 connections changed. Numbering all connections then gave 508 of the 762 a new number in about 3 seconds. Then the window itself was run on the same copy: with Connections chosen, start and step were greyed out, the confirmation said the project's scheme decides the numbers, and with 'only the objects I have selected' unticked the report said 762 connections were numbered and 0 got a new number (they already had the scheme's numbers). Numbering only connections selected in the Connections navigator was not tried.
 
 ## Ideas to extend
 

@@ -36,9 +36,11 @@ public class RenumberHelperDemo
         }
 
         // One more chance to cancel before anything changes.
+        bool connections = choice.TypeCode == "CONNECTIONS";
         string summary = "Renumber " + choice.TypeText.ToLowerInvariant() +
                          (choice.OnlySelected ? " (only the selected ones)" : " (all of them)") +
-                         ", starting at " + choice.Start + " in steps of " + choice.Step + "." +
+                         (connections ? ", with the project's connection numbering scheme (it decides the numbers, so start and step are not used)."
+                                      : ", starting at " + choice.Start + " in steps of " + choice.Step + ".") +
                          (choice.TypeCode == "DEVICES" ? "\r\n" + (choice.OnlyUnnumbered ? "Only tags that still contain a \"?\"." : "ALL device tags.") : "") +
                          (choice.TypeCode == "TERMINALS" ? "\r\nSelected terminals, or all terminals of a selected terminal strip, are numbered with Eplan's terminal numbering (scheme Numeric, page-based)." : "");
         if (MessageBox.Show(summary + "\r\n\r\nThis changes your project. Continue?", "Renumber helper",
@@ -60,6 +62,25 @@ public class RenumberHelperDemo
             {
                 Exception inner = ex.InnerException != null ? ex.InnerException : ex;
                 MessageBox.Show("The terminals were not numbered:\r\n\r\n" + inner.Message, "Renumber helper", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            MessageBox.Show(report, "Renumber helper", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        // Connections: the renumber action showed no change from a script either (tested in Eplan 2026), so the helper
+        // calls the service behind Connections > Number, with the scheme the project uses now.
+        if (connections)
+        {
+            string report;
+            try
+            {
+                report = RenumberConnections.Run(choice.OnlySelected);
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex.InnerException != null ? ex.InnerException : ex;
+                MessageBox.Show("The connections were not numbered:\r\n\r\n" + inner.Message, "Renumber helper", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             MessageBox.Show(report, "Renumber helper", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -209,6 +230,10 @@ public class RenumberForm : Form
         bool terminals = Types[typeBox.SelectedIndex][1] == "TERMINALS";
         if (terminals) { selectedCheck.Checked = true; }
         selectedCheck.Enabled = !terminals;
+        // Connections get their numbers from the project's numbering scheme, so start and step do not apply.
+        bool connections = Types[typeBox.SelectedIndex][1] == "CONNECTIONS";
+        startBox.Enabled = !connections;
+        stepBox.Enabled = !connections;
         run.Enabled = safeCheck.Checked;
     }
 
@@ -341,6 +366,113 @@ public static class RenumberTerminals
     private static string NameOf(object item)
     {
         return Convert.ToString(RenumberDm.Get(item, "Name"));
+    }
+}
+
+// ---------------------------------------------------------------
+// Connection numbering through Eplan's own service (the one behind Connections > Number).
+// ---------------------------------------------------------------
+public static class RenumberConnections
+{
+    // Numbers the selected connections (or all of them) with the project's current scheme and returns a short report.
+    public static string Run(bool onlySelected)
+    {
+        Type selectionType = RenumberDm.FindType("Eplan.EplApi.HEServices.SelectionSet", "Eplan.EplApi.HEServicesu");
+        object selection = Activator.CreateInstance(selectionType);
+        selectionType.GetProperty("LockSelectionByDefault").SetValue(selection, false, null);
+        object project = selectionType.GetMethod("GetCurrentProject", new Type[] { typeof(bool) }).Invoke(selection, new object[] { false });
+        if (project == null)
+        {
+            return "No project is open. Open a copy of a project first.";
+        }
+
+        List<object> all = AllConnections(project);
+        ArrayList picked = new ArrayList();
+        if (onlySelected)
+        {
+            IEnumerable selected = RenumberDm.Get(selection, "Selection") as IEnumerable;
+            if (selected != null)
+            {
+                foreach (object item in selected)
+                {
+                    if (item != null && item.GetType().Name == "Connection" && !picked.Contains(item)) { picked.Add(item); }
+                }
+            }
+            if (picked.Count == 0)
+            {
+                return "No connections were selected, so nothing was changed.\r\n\r\nSelect connections in the Connections navigator, then run the script again.";
+            }
+        }
+        else
+        {
+            foreach (object c in all) { picked.Add(c); }
+        }
+
+        // Remember every designation, so the report can say exactly what changed.
+        Dictionary<object, string> before = new Dictionary<object, string>();
+        foreach (object c in all) { before[c] = DesignationOf(c); }
+
+        // DesignateConnections(list, scheme, overwrite, ...): an empty scheme name means the scheme the project uses now
+        // (checked in Eplan 2026: one connection given a wrong number got the scheme's number back, no other connection changed).
+        Type serviceType = RenumberDm.FindType("Eplan.EplApi.HEServices.ConnectionService", "Eplan.EplApi.HEServicesu");
+        Type overwriteType = RenumberDm.FindType("Eplan.EplApi.HEServices.ConnectionService+DesignateOverwrition", "Eplan.EplApi.HEServicesu");
+        MethodInfo method = serviceType == null || overwriteType == null ? null
+            : serviceType.GetMethod("DesignateConnections", new Type[] { typeof(ArrayList), typeof(string), overwriteType, typeof(bool), typeof(bool) });
+        if (method == null)
+        {
+            return "This Eplan version does not offer the connection numbering service, so nothing was changed.";
+        }
+        object service = Activator.CreateInstance(serviceType);
+        try
+        {
+            method.Invoke(service, new object[] { picked, "", Enum.Parse(overwriteType, "All"), false, false });
+        }
+        finally
+        {
+            IDisposable d = service as IDisposable;
+            if (d != null) { d.Dispose(); }
+        }
+
+        int changed = 0, outside = 0;
+        foreach (object c in all)
+        {
+            if (DesignationOf(c) == before[c]) { continue; }
+            changed++;
+            if (!picked.Contains(c)) { outside++; }
+        }
+        return "Numbered " + picked.Count + " connection(s) with the project's scheme; " + changed + " got a new number" +
+               (outside > 0 ? ", " + outside + " of them outside the selection." : ".");
+    }
+
+    private static List<object> AllConnections(object project)
+    {
+        Type finderType = RenumberDm.FindType("Eplan.EplApi.DataModel.DMObjectsFinder", "Eplan.EplApi.DataModelu");
+        Type filterType = RenumberDm.FindType("Eplan.EplApi.DataModel.ConnectionsFilter", "Eplan.EplApi.DataModelu");
+        object finder = Activator.CreateInstance(finderType, new object[] { project });
+        IEnumerable found = (IEnumerable)finderType.GetMethod("GetConnections", new Type[] { filterType })
+            .Invoke(finder, new object[] { Activator.CreateInstance(filterType) });
+        List<object> list = new List<object>();
+        foreach (object c in found) { if (c != null) { list.Add(c); } }
+        return list;
+    }
+
+    // The connection's designation (wire number), read from its property list; empty when it has none.
+    private static string DesignationOf(object connection)
+    {
+        try
+        {
+            object props = RenumberDm.Get(connection, "Properties");
+            foreach (PropertyInfo p in props.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (p.Name == "CONNECTION_DESIGNATION" && p.GetIndexParameters().Length == 0)
+                {
+                    object v = p.GetValue(props, null);
+                    return v == null ? "" : Convert.ToString(v);
+                }
+            }
+        }
+        catch (Exception) { }
+        return "";
     }
 }
 
