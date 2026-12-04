@@ -8,7 +8,7 @@
 
 ## What it does
 
-A simple window in front of Eplan's own numbering. Choose what to renumber (devices, pages, terminals, cables or connections), whether to renumber only the objects you have selected, and the start value and step. For devices you can limit it to tags that still contain a `?`. Terminals are numbered with the same service that Devices > Terminals > Number uses, from the terminals or terminal strips you have selected, and the script tells you how many got a new number.
+A simple window in front of Eplan's own numbering. Choose what to renumber (devices, pages, terminals, cables or connections), whether to renumber only the objects you have selected, and the start value and step. For devices you can limit it to tags that still contain a `?`. Terminals are numbered with the same service that Devices > Terminals > Number uses, from the terminals or terminal strips you have selected, and the script tells you how many got a new number (also any outside your selection).
 
 Two safety steps protect you: the **Renumber...** button stays disabled until you check "I am working on a copy, or I have a backup", and a final **Yes/No** question shows exactly what is about to happen.
 
@@ -54,7 +54,9 @@ Devices were shown to change on 2026-12-04 (Eplan 2026, a copy of a demo project
 
 Terminals were tested once more on a real 7-terminal strip on the same day: one terminal was given the wrong number 440 by hand, and the helper was run with Terminals, 'only the objects I have selected', start 1, step 1. Eplan reported 'The renumber action finished' but nothing changed, whether the terminals were selected on the page or the strip was selected in the Terminal strips navigator. Eplan's own command (Devices > Terminals > Number, scheme Numeric, all selected strips, start 1) on the same strip set 440 back to 4 and changed nothing else. So the `renumber` action with `TYPE=TERMINALS` called from a script did not number terminals in this test.
 
-The script was then changed to number terminals through the service behind Devices > Terminals > Number. Checked in Eplan 2026 on 2026-12-04 on the same strip of the demo copy, selected in the Terminal strips navigator: start 10 gave 10 to 16 and the report said 7 terminals got a new number; a second run with start 1 gave 1 to 7 again. A script that lists every terminal of the project showed no other terminal changed. Not tried yet: terminals selected on a page, and running with nothing selected.
+The script was then changed to number terminals through the service behind Devices > Terminals > Number. Checked in Eplan 2026 on 2026-12-04 on the same strip of the demo copy, selected in the Terminal strips navigator: start 10 gave 10 to 16 and the report said 7 terminals got a new number; a second run with start 1 gave 1 to 7 again. A script that lists every terminal of the project showed no other terminal changed.
+
+Later the same day: with nothing selected the script said so and changed nothing. With one terminal selected on the page, an early version renumbered the whole strip and reported only one change; the script now numbers single terminals on their own (only a selected strip is numbered as a whole) and counts changes across the whole project. After that fix, one terminal selected on the page and start 40 changed only that terminal (4 became 40), and the strip selected in the navigator with start 1 changed it back; the report said 1 terminal got a new number both times.
 
 ## Ideas to extend
 

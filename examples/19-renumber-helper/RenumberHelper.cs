@@ -247,6 +247,7 @@ public static class RenumberTerminals
         // Every terminal of the project, so a selected strip can be turned into its terminals.
         List<object> all = AllTerminals(project);
         List<object> picked = new List<object>();
+        bool stripSelected = false;   // true when a whole terminal strip was selected, not single terminals
         IEnumerable selected = RenumberDm.Get(selection, "Selection") as IEnumerable;
         if (selected != null)
         {
@@ -263,7 +264,7 @@ public static class RenumberTerminals
                 if (strip.Length == 0 || strip.IndexOf(':') >= 0) { continue; }
                 foreach (object terminal in all)
                 {
-                    if (NameOf(terminal).StartsWith(strip + ":", StringComparison.Ordinal) && !picked.Contains(terminal)) { picked.Add(terminal); }
+                    if (NameOf(terminal).StartsWith(strip + ":", StringComparison.Ordinal) && !picked.Contains(terminal)) { picked.Add(terminal); stripSelected = true; }
                 }
             }
         }
@@ -272,9 +273,9 @@ public static class RenumberTerminals
             return "No terminals were selected, so nothing was changed.\r\n\r\nSelect terminals or a terminal strip in the Terminal strips navigator, then run the script again.";
         }
 
-        // Remember the names, so the report can say what changed.
+        // Remember the names of ALL terminals, so the report can say exactly what changed, also outside the selection.
         Dictionary<object, string> before = new Dictionary<object, string>();
-        foreach (object terminal in picked) { before[terminal] = NameOf(terminal); }
+        foreach (object terminal in all) { before[terminal] = NameOf(terminal); }
 
         // Renumber.Terminals takes the terminals as a Function[] array, then the choices of the Number terminals dialog.
         Type functionType = RenumberDm.FindType("Eplan.EplApi.DataModel.Function", "Eplan.EplApi.DataModelu");
@@ -296,7 +297,10 @@ public static class RenumberTerminals
         {
             terminals,
             Enum.ToObject(ps[1].ParameterType, 1),   // sequence: page-based
-            Enum.ToObject(ps[2].ParameterType, 1),   // extent: all selected terminal strips
+            // extent: "all selected terminal strips" (1) numbers the whole strip of every terminal passed in, so it is used only
+            // when a strip was selected; single terminals use "selected" (0). Found 2026-12-04: with 1, one terminal selected
+            // on a page renumbered its whole strip.
+            Enum.ToObject(ps[2].ParameterType, stripSelected ? 1 : 0),
             Enum.ToObject(ps[3].ParameterType, 0),   // N terminals: do not modify
             Enum.ToObject(ps[4].ParameterType, 0),   // PE terminals: do not modify
             Enum.ToObject(ps[5].ParameterType, 0),   // SH terminals: do not modify
@@ -308,12 +312,15 @@ public static class RenumberTerminals
         };
         method.Invoke(Activator.CreateInstance(renumberType), args);
 
-        int changed = 0;
-        foreach (object terminal in picked)
+        int changed = 0, outside = 0;
+        foreach (object terminal in all)
         {
-            if (NameOf(terminal) != before[terminal]) { changed++; }
+            if (NameOf(terminal) == before[terminal]) { continue; }
+            changed++;
+            if (!picked.Contains(terminal)) { outside++; }
         }
-        return "Numbered " + picked.Count + " terminal(s); " + changed + " got a new number.";
+        return "Numbered " + picked.Count + " selected terminal(s); " + changed + " terminal(s) got a new number" +
+               (outside > 0 ? ", " + outside + " of them outside the selection." : ".");
     }
 
     private static List<object> AllTerminals(object project)
