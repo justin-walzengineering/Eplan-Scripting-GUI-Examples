@@ -11,7 +11,7 @@ Each README has a Compatibility section with the full details.
 | # | Example | Checked in Eplan 2026 | Not tried yet | Kind of test |
 |---|---------|-----------------------|---------------|--------------|
 | 06 | [Remember size and position](../examples/06-remember-window/) | Saved and restored position and size, off-screen fallback, maximized, monitors on the right and left, Forget then Close (run 2026-11-07) | A monitor that is actually unplugged | Only changes the demo's own entry in the Windows registry |
-| 19 | [Renumber helper](../examples/19-renumber-helper/) | Pages, cables and devices changed as expected (runs 2026-11-07 and 2026-12-04); connections ran with no error; terminals on a real strip with one wrong number did not change from the script, while Eplan's own Devices > Terminals > Number fixed it (2026-12-04) | A visible effect for connections; devices with only tags that contain a ? | Writes to a copy |
+| 19 | [Renumber helper](../examples/19-renumber-helper/) | Pages, cables and devices changed as expected (runs 2026-11-07 and 2026-12-04); connections ran with no error; terminals now go through Eplan's terminal numbering service and changed as expected on a strip selected in the navigator (start 10, then back to 1; 2026-12-04) | A visible effect for connections; devices with only tags that contain a ?; terminals selected on a page | Writes to a copy |
 
 ## Fully run examples
 

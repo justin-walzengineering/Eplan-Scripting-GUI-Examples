@@ -1,7 +1,8 @@
 // ============================================================
 // Example   : 19 - Renumber helper
-// Purpose   : A simple window in front of Eplan's renumber action: choose what to renumber, set the start and step, and confirm before it runs.
-// You learn : Running the renumber action, enabling a button only when a safety box is checked, enabling controls based on the user's choices, confirming a change
+// Purpose   : A simple window in front of Eplan's numbering: choose what to renumber, set the start and step, and confirm before it runs.
+// You learn : Running the renumber action, calling Eplan's terminal numbering through reflection, enabling a button only when a safety box is checked,
+//             enabling controls based on the user's choices, confirming a change and reporting what changed
 // Level     : Intermediate
 // Tested in : Eplan Electric P8 2026.0.3 and 2027.0.3 (Run in Eplan 2026)
 // Author    : Justin Walz
@@ -11,7 +12,10 @@
 // ============================================================
 
 using System;
+using System.Collections;              // IEnumerable
+using System.Collections.Generic;      // List, Dictionary
 using System.Drawing;                  // Point, Size, Color
+using System.Reflection;               // reaching Eplan's data model by name (see docs/reaching-the-data-model.md)
 using System.Windows.Forms;            // Form, controls
 using Eplan.EplApi.ApplicationFramework;   // CommandLineInterpreter, ActionCallingContext
 using Eplan.EplApi.Scripting;          // The [Start] attribute
@@ -35,10 +39,30 @@ public class RenumberHelperDemo
         string summary = "Renumber " + choice.TypeText.ToLowerInvariant() +
                          (choice.OnlySelected ? " (only the selected ones)" : " (all of them)") +
                          ", starting at " + choice.Start + " in steps of " + choice.Step + "." +
-                         (choice.TypeCode == "DEVICES" ? "\r\n" + (choice.OnlyUnnumbered ? "Only tags that still contain a \"?\"." : "ALL device tags.") : "");
+                         (choice.TypeCode == "DEVICES" ? "\r\n" + (choice.OnlyUnnumbered ? "Only tags that still contain a \"?\"." : "ALL device tags.") : "") +
+                         (choice.TypeCode == "TERMINALS" ? "\r\nSelected terminals, or all terminals of a selected terminal strip, are numbered with Eplan's terminal numbering (scheme Numeric, page-based)." : "");
         if (MessageBox.Show(summary + "\r\n\r\nThis changes your project. Continue?", "Renumber helper",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
         {
+            return;
+        }
+
+        // Terminals: the renumber action leaves terminals as they are when it is called from a script (tested in Eplan 2026),
+        // so the helper calls the same numbering that Devices > Terminals > Number uses.
+        if (choice.TypeCode == "TERMINALS")
+        {
+            string report;
+            try
+            {
+                report = RenumberTerminals.Run(choice.Start, choice.Step);
+            }
+            catch (Exception ex)
+            {
+                Exception inner = ex.InnerException != null ? ex.InnerException : ex;
+                MessageBox.Show("The terminals were not numbered:\r\n\r\n" + inner.Message, "Renumber helper", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            MessageBox.Show(report, "Renumber helper", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -177,10 +201,14 @@ public class RenumberForm : Form
         Controls.Add(label);
     }
 
-    // The device-only option only makes sense for devices, and the button waits for the safety box.
+    // The device-only option only makes sense for devices, terminals are always numbered from the selection,
+    // and the button waits for the safety box.
     private void UpdateEnabled()
     {
         unnumberedCheck.Enabled = typeBox.SelectedIndex == 0;
+        bool terminals = Types[typeBox.SelectedIndex][1] == "TERMINALS";
+        if (terminals) { selectedCheck.Checked = true; }
+        selectedCheck.Enabled = !terminals;
         run.Enabled = safeCheck.Checked;
     }
 
@@ -195,6 +223,143 @@ public class RenumberForm : Form
         Choice.Start = (int)startBox.Value;
         Choice.Step = (int)stepBox.Value;
         DialogResult = DialogResult.OK;
+    }
+}
+
+// ---------------------------------------------------------------
+// Terminal numbering through Eplan's own service (the one behind Devices > Terminals > Number).
+// The data model is reached by name (reflection), because a script cannot refer to it directly.
+// ---------------------------------------------------------------
+public static class RenumberTerminals
+{
+    // Numbers the selected terminals (a selected terminal strip counts as all of its terminals) and returns a short report.
+    public static string Run(int start, int step)
+    {
+        Type selectionType = RenumberDm.FindType("Eplan.EplApi.HEServices.SelectionSet", "Eplan.EplApi.HEServicesu");
+        object selection = Activator.CreateInstance(selectionType);
+        selectionType.GetProperty("LockSelectionByDefault").SetValue(selection, false, null);   // otherwise the selection comes back empty
+        object project = selectionType.GetMethod("GetCurrentProject", new Type[] { typeof(bool) }).Invoke(selection, new object[] { false });
+        if (project == null)
+        {
+            return "No project is open. Open a copy of a project first.";
+        }
+
+        // Every terminal of the project, so a selected strip can be turned into its terminals.
+        List<object> all = AllTerminals(project);
+        List<object> picked = new List<object>();
+        IEnumerable selected = RenumberDm.Get(selection, "Selection") as IEnumerable;
+        if (selected != null)
+        {
+            foreach (object item in selected)
+            {
+                if (item == null) { continue; }
+                if (item.GetType().Name == "Terminal")
+                {
+                    if (!picked.Contains(item)) { picked.Add(item); }
+                    continue;
+                }
+                // A terminal strip is named like "+A1-X1"; its terminals are "+A1-X1:1", "+A1-X1:2" and so on.
+                string strip = Convert.ToString(RenumberDm.Get(item, "Name"));
+                if (strip.Length == 0 || strip.IndexOf(':') >= 0) { continue; }
+                foreach (object terminal in all)
+                {
+                    if (NameOf(terminal).StartsWith(strip + ":", StringComparison.Ordinal) && !picked.Contains(terminal)) { picked.Add(terminal); }
+                }
+            }
+        }
+        if (picked.Count == 0)
+        {
+            return "No terminals were selected, so nothing was changed.\r\n\r\nSelect terminals or a terminal strip in the Terminal strips navigator, then run the script again.";
+        }
+
+        // Remember the names, so the report can say what changed.
+        Dictionary<object, string> before = new Dictionary<object, string>();
+        foreach (object terminal in picked) { before[terminal] = NameOf(terminal); }
+
+        // Renumber.Terminals takes the terminals as a Function[] array, then the choices of the Number terminals dialog.
+        Type functionType = RenumberDm.FindType("Eplan.EplApi.DataModel.Function", "Eplan.EplApi.DataModelu");
+        Array terminals = Array.CreateInstance(functionType, picked.Count);
+        for (int i = 0; i < picked.Count; i++) { terminals.SetValue(picked[i], i); }
+        Type renumberType = RenumberDm.FindType("Eplan.EplApi.HEServices.Renumber", "Eplan.EplApi.HEServicesu");
+        MethodInfo method = null;
+        foreach (MethodInfo m in renumberType.GetMethods())
+        {
+            ParameterInfo[] p = m.GetParameters();
+            if (m.Name == "Terminals" && p.Length == 17 && p[0].ParameterType.IsArray) { method = m; }
+        }
+        if (method == null)
+        {
+            return "This Eplan version does not offer the terminal numbering service, so nothing was changed.";
+        }
+        ParameterInfo[] ps = method.GetParameters();
+        object[] args = new object[]
+        {
+            terminals,
+            Enum.ToObject(ps[1].ParameterType, 1),   // sequence: page-based
+            Enum.ToObject(ps[2].ParameterType, 1),   // extent: all selected terminal strips
+            Enum.ToObject(ps[3].ParameterType, 0),   // N terminals: do not modify
+            Enum.ToObject(ps[4].ParameterType, 0),   // PE terminals: do not modify
+            Enum.ToObject(ps[5].ParameterType, 0),   // SH terminals: do not modify
+            Enum.ToObject(ps[6].ParameterType, 1),   // multiple terminals: number the same
+            Enum.ToObject(ps[7].ParameterType, 1),   // terminals with letters: keep the letters
+            "Numerisch",                             // the scheme's internal name; the dialog shows it as "Numeric"
+            start, step, "", "",                     // start value, increment, prefix, suffix
+            false, true, true, false                 // only marked ones, also those controlled by PLC, allow change in sorting, fill gaps
+        };
+        method.Invoke(Activator.CreateInstance(renumberType), args);
+
+        int changed = 0;
+        foreach (object terminal in picked)
+        {
+            if (NameOf(terminal) != before[terminal]) { changed++; }
+        }
+        return "Numbered " + picked.Count + " terminal(s); " + changed + " got a new number.";
+    }
+
+    private static List<object> AllTerminals(object project)
+    {
+        Type finderType = RenumberDm.FindType("Eplan.EplApi.DataModel.DMObjectsFinder", "Eplan.EplApi.DataModelu");
+        Type filterType = RenumberDm.FindType("Eplan.EplApi.DataModel.FunctionsFilter", "Eplan.EplApi.DataModelu");
+        object finder = Activator.CreateInstance(finderType, new object[] { project });
+        IEnumerable functions = (IEnumerable)finderType.GetMethod("GetFunctions", new Type[] { filterType })
+            .Invoke(finder, new object[] { Activator.CreateInstance(filterType) });
+        List<object> list = new List<object>();
+        foreach (object f in functions)
+        {
+            if (f != null && f.GetType().Name == "Terminal") { list.Add(f); }
+        }
+        return list;
+    }
+
+    private static string NameOf(object item)
+    {
+        return Convert.ToString(RenumberDm.Get(item, "Name"));
+    }
+}
+
+// Small reflection helpers (the same idea as in example 14).
+public static class RenumberDm
+{
+    public static Type FindType(string fullName, string assemblyName)
+    {
+        foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type found = assembly.GetType(fullName, false);
+            if (found != null) { return found; }
+        }
+        try { return Assembly.Load(assemblyName).GetType(fullName, false); }
+        catch (Exception) { return null; }
+    }
+
+    // Reads a property by name. Walks the class and its base classes one at a time, because Eplan redeclares some properties.
+    public static object Get(object target, string name)
+    {
+        for (Type t = target.GetType(); t != null; t = t.BaseType)
+        {
+            PropertyInfo p = t.GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+            if (p != null) { return p.GetValue(target, null); }
+        }
+        return null;
     }
 }
 
