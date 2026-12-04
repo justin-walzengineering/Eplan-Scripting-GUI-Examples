@@ -11,12 +11,13 @@ Each README has a Compatibility section with the full details.
 | # | Example | Checked in Eplan 2026 | Not tried yet | Kind of test |
 |---|---------|-----------------------|---------------|--------------|
 | 06 | [Remember size and position](../examples/06-remember-window/) | Saved and restored position and size, off-screen fallback, maximized, monitors on the right and left, Forget then Close (run 2026-11-07) | A monitor that is actually unplugged | Only changes the demo's own entry in the Windows registry |
-| 19 | [Renumber helper](../examples/19-renumber-helper/) | Pages, cables and devices changed as expected (runs 2026-11-07 and 2026-12-04); terminals and connections ran with no error | A visible effect for terminals and connections; devices with only tags that contain a ? | Writes to a copy |
+| 19 | [Renumber helper](../examples/19-renumber-helper/) | Pages, cables and devices changed as expected (runs 2026-11-07 and 2026-12-04); connections ran with no error; terminals on a real strip with one wrong number did not change from the script, while Eplan's own Devices > Terminals > Number fixed it (2026-12-04) | A visible effect for connections; devices with only tags that contain a ? | Writes to a copy |
 
 ## Fully run examples
 
 01, 02, 03, 04, 05, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25 and 26 have no open cases listed. Example 18 was run with a CSV export of a device list that had four entries, and example 24 imported a CSV in that layout, with the new rows showing in a second export (both 2026-11-07).
-
+
+
 ## Eplan 2027 (run 2026-11-17)
 
 All examples were started from the ribbon tab of example 29 in Eplan 2027.0.3 (Update 1), on a copy of a demo project, and each opened and worked. The project had 128 pages, 2369 parts in the parts database and 717 project properties. What was and was not tried:
