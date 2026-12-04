@@ -44,6 +44,8 @@ New to scripts? See [How to run a script](../../docs/running-scripts.md).
 
 Checked in Eplan 2026 on copies of demo projects. On a project whose device list was empty, the action ran without an error and wrote an empty CSV file (0 bytes) and an XML file that said 'deviceList count=0'. A later run (2026-11-07) used a copy of another demo project to which four device list entries had been added: a CSV export then wrote a file with a first line of column names, a second line of Eplan's property identifiers, and one line per entry, separated by semicolons (18 columns, including part number, number allowed, total number allowed, used unit quantity, spare quantity, manufacturer and macro). The values matched the entries in Eplan's device list. XML and text were not run with real entries, and 'Open the file afterwards' was not used in that run.
 
+Run again in Eplan 2026 on 2026-12-04 after the windows were restyled: on a demo copy with an empty device list the window said the export ran but the list has no entries; after three entries were imported with example 24, a CSV export wrote the two header lines and the three entries, and the window asked before it replaced the existing file.
+
 ## Ideas to extend
 
 - Add a check box "Only the selected devices".

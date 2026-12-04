@@ -42,10 +42,10 @@ New to scripts? See [How to run a script](../../docs/running-scripts.md).
 
 | Eplan version | Compiles | Run in Eplan |
 |---------------|----------|--------------|
-| 2026.0.3 | Yes | Yes (dark, light, and automatic with Windows light: message, Yes/No question, answer window; dark also Esc as No) |
+| 2026.0.3 | Yes | Yes (dark, light, and automatic with Windows light and with Windows dark: message, Yes/No question, answer window; dark also Esc as No) |
 | 2027.0.3 | Yes | Yes (run 2026-11-17 on a copy of a demo project: dark: message, Yes/No question, answer window) |
 
-A later run (2026-11-07) used Eplan set to light and then to automatic with Windows in light mode: the message, the Yes/No question (answered Yes with light, No with automatic) and the answer window all opened with light colors. Not tried: automatic with Windows set to dark mode. The color technique is the same as in example 04.
+A later run (2026-11-07) used Eplan set to light and then to automatic with Windows in light mode: the message, the Yes/No question (answered Yes with light, No with automatic) and the answer window all opened with light colors. A run on 2026-12-04 used Eplan set to automatic with the Windows app theme set to dark: the message, the Yes/No question (answered Yes) and the answer window all opened dark. The color technique is the same as in example 04.
 
 ## Ideas to extend
 

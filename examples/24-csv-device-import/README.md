@@ -56,6 +56,8 @@ Checked in Eplan 2026: the preview window read a semicolon CSV, showed it in a g
 
 The CSV parsing and the checks were tested outside Eplan, including quotes, delimiters and uneven rows.
 
+Run again in Eplan 2026 on 2026-12-04 after the windows were restyled: a CSV in the example 18 layout with three made-up rows was previewed and imported into an empty device list, and a following export with example 18 held the three rows.
+
 ## Ideas to extend
 
 - Map the columns of a different file layout to Eplan's.

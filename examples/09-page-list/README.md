@@ -48,6 +48,8 @@ Checked in Eplan 2026 on a copy of a demo project: all 129 pages were listed wit
 
 The member names used (`Project.Pages`, `Page.Name`, `Page.PageTypeName`, `PAGE_NOMINATIOMN`) were checked against the installed 2026 assemblies. The reflection helper was tested outside Eplan against stand-in objects.
 
+Run again in Eplan 2026 on 2026-12-04 after the windows were restyled: the window followed Eplan's dark color scheme, listed all 126 pages of the demo copy, and sorted by type when that heading was clicked.
+
 ## Ideas to extend
 
 - Add structure columns (higher-level function, location).

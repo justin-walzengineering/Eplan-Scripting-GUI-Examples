@@ -36,7 +36,7 @@ Beginner examples explain the basic C# they use. Later examples cover data grids
 | 11 | [Parts viewer](examples/11-parts-viewer/) | Search the parts database as you type | Intermediate | Available |
 | 12 | [Please-wait window](examples/12-please-wait-window/) | Keep a moving window up while Eplan is busy | Advanced | Available |
 | 13 | [Dark-mode-safe controls](examples/13-dark-safe-controls/) | Date field, drop-down, check box and progress bar for dark mode | Intermediate | Available |
-| 14 | [Selection explorer](examples/14-selection-explorer/) | Write the properties of your selection to a text file | Intermediate | Available, partly tested |
+| 14 | [Selection explorer](examples/14-selection-explorer/) | Write the properties of your selection to a text file | Intermediate | Available |
 | 15 | [Hand a value between scripts](examples/15-hand-off-value/) | Pass a short-lived value from one script to another | Advanced | Available |
 | 16 | [Modern folder picker](examples/16-modern-folder-picker/) | The Explorer-style "choose a folder" window | Advanced | Available |
 | 17 | [Export launcher](examples/17-export-launcher/) | PDF export with a file name pattern | Intermediate | Available |
@@ -53,7 +53,7 @@ Beginner examples explain the basic C# they use. Later examples cover data grids
 | 28 | [Unit check](examples/28-unit-check/) | Tell whether a measured width is in millimetres or inches | Intermediate | Available |
 | 29 | [Showcase ribbon](examples/29-showcase-ribbon/) | One ribbon tab with a button for every example, each with its own icon | Intermediate | Available (run in 2027) |
 
-Every example has been run in Eplan 2026 (Update 5) and in Eplan 2027 (2027.0.3), on a copy of a demo project; each example's README says exactly what was checked and where. The dark-mode styling of the windows was added after the 2026 runs, and was checked in 2027 and compile-checked for 2026. Example 14 is only partly confirmed (see its README), and some options inside the other examples have not been tried yet; [docs/test-status.md](docs/test-status.md) lists them all. Try them on a copy of a project and tell us what you find by [opening an issue](../../issues/new/choose). You can also request an example the same way.
+Every example has been run in Eplan 2026 (Update 5) and in Eplan 2027 (2027.0.3), on a copy of a demo project; each example's README says exactly what was checked and where. The dark-mode styling of the windows was added after the first 2026 runs; it was checked in 2027, compile-checked for 2026, and several of the examples have since been run again in 2026. Some options inside the examples have not been tried yet; [docs/test-status.md](docs/test-status.md) lists them all. Try them on a copy of a project and tell us what you find by [opening an issue](../../issues/new/choose). You can also request an example the same way.
 
 ## Quick start
 
