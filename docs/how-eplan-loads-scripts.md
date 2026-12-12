@@ -24,10 +24,24 @@ Eplan's 2026 documentation lists what scripts can use without extra references: 
 | Is `System.Windows.Forms` added to every script? | **Yes.** `MessageBox.Show("x")` compiled with no `using` line for it. |
 | Is `System.IO` added to every script? | **No.** `Path.GetTempPath()` without `using System.IO;` did not compile. |
 | Is a bare `EventHandler` a problem when `using System;` is present? | **Yes, it did not compile**, while `System.EventHandler` written in full did. Eplan has its own `EventHandler` name. |
+| Which namespaces does Eplan add to every script? | **Seven:** `System`, `System.Linq`, `System.Windows.Forms`, `Eplan.EplApi.ApplicationFramework`, `Eplan.EplApi.Base`, `Eplan.EplApi.MasterData` and `Eplan.EplApi.Scripting`. Same result in Eplan 2027. See the next section. |
 
 The compile errors were seen as a script that did not run; the exact message text was not captured, so the two rows that say "did not compile" are based on the script not running while an identical script without that one change ran.
 
-The local compile-check still adds a longer list of namespaces than the two confirmed above. That keeps it on the cautious side for name clashes, but it can accept a script that is missing a `using` line Eplan needs. Add the `using` lines you need.
+### Namespaces Eplan adds to every script
+
+Tested in Eplan 2026 and 2027 with one small script per namespace: each script had no `using` lines, named one type from one namespace without its full name, and wrote a marker file only if it compiled. Both versions gave the same result.
+
+| Result | Namespaces |
+|--------|------------|
+| Added to every script | `System`, `System.Linq`, `System.Windows.Forms`, `Eplan.EplApi.ApplicationFramework`, `Eplan.EplApi.Base`, `Eplan.EplApi.MasterData`, `Eplan.EplApi.Scripting` |
+| Available, but you must write the `using` line | `Eplan.EplApi.Gui` |
+| Not added (write the `using` line) | `System.IO`, `System.Collections`, `System.Collections.Generic`, `System.Text`, `System.Drawing`, `System.Reflection`, `System.Xml`, `System.Xml.Linq`, `System.Diagnostics`, `System.Threading`, `System.ComponentModel` |
+| Not available to scripts | `System.Data`, `Eplan.EplApi.DataModel`, `Eplan.EplApi.HEServices` |
+
+Because `Eplan.EplApi.ApplicationFramework` is always added, a bare `EventHandler` is ambiguous even if you never write that `using` line: write `System.EventHandler`.
+
+The local compile-check in `tools/CompileCheck` (`Stage.ps1`) still adds its older, guessed list (it adds `Gui` and leaves out `System.Linq` and `MasterData`), so it can accept a script that leaves out `using Eplan.EplApi.Gui;`. Writing every `using` line you need keeps a script correct either way.
 
 ## Compiler and language version
 
