@@ -1,6 +1,6 @@
 <#
   Copies every example script into a staging folder and prepends the namespaces that
-  Eplan is believed to add when it compiles a script, so name clashes (for example
+  Eplan adds when it compiles a script, so name clashes (for example
   EventHandler) show up here instead of inside Eplan.
 
   The extra usings go on the SAME first line as the file's first line, so line numbers in
@@ -14,8 +14,10 @@ param(
     [Parameter(Mandatory = $true)][string]$Destination
 )
 
-# Assumption, to verify in Eplan: these are the namespaces the script compiler adds.
-$injected = 'using System; using System.Windows.Forms; using Eplan.EplApi.ApplicationFramework; using Eplan.EplApi.Base; using Eplan.EplApi.Gui; using Eplan.EplApi.Scripting; '
+# The seven namespaces Eplan's script compiler adds to every script, confirmed in
+# Eplan 2026 and 2027 (see docs/how-eplan-loads-scripts.md). Gui is NOT added: a script
+# that uses it needs its own "using Eplan.EplApi.Gui;" line.
+$injected = 'using System; using System.Linq; using System.Windows.Forms; using Eplan.EplApi.ApplicationFramework; using Eplan.EplApi.Base; using Eplan.EplApi.MasterData; using Eplan.EplApi.Scripting; '
 
 if (Test-Path $Destination) { Remove-Item $Destination -Recurse -Force }
 New-Item -ItemType Directory -Force $Destination | Out-Null

@@ -41,7 +41,7 @@ Tested in Eplan 2026 and 2027 with one small script per namespace: each script h
 
 Because `Eplan.EplApi.ApplicationFramework` is always added, a bare `EventHandler` is ambiguous even if you never write that `using` line: write `System.EventHandler`.
 
-The local compile-check in `tools/CompileCheck` (`Stage.ps1`) still adds its older, guessed list (it adds `Gui` and leaves out `System.Linq` and `MasterData`), so it can accept a script that leaves out `using Eplan.EplApi.Gui;`. Writing every `using` line you need keeps a script correct either way.
+The local compile-check in `tools/CompileCheck` (`Stage.ps1`) adds the same seven namespaces, so a script that leaves out `using Eplan.EplApi.Gui;` fails there just as it does in Eplan. Writing every `using` line you need keeps a script correct either way.
 
 ## Compiler and language version
 
