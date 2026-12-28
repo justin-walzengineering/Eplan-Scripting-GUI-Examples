@@ -23,26 +23,47 @@ public class RibbonRemoveDemo
     {
         try
         {
-            RibbonBar bar = new RibbonBar(true);
+            bool found = false;
+            bool isOpen = false;
 
-            RibbonTab tab = null;
-            try
+            // "false" and "using": we decide when we are finished with the ribbon (see RibbonSetup.cs in example 05).
+            using (RibbonBar bar = new RibbonBar(false))
             {
-                tab = bar.GetTab(TabName);            // may throw, or return nothing, if the tab does not exist
-            }
-            catch (Exception)
-            {
-                tab = null;
+                RibbonTab active = null;
+                RibbonTab tab = null;
+                try
+                {
+                    active = bar.ActiveTab;               // the tab that is open on the screen
+                    tab = bar.GetTab(TabName);            // may throw, or return nothing, if the tab does not exist
+                }
+                catch (Exception)
+                {
+                    tab = null;
+                }
+
+                found = tab != null;
+                isOpen = found && active != null && active.Name == TabName;
+                if (found && !isOpen)
+                {
+                    tab.Remove();                         // removes the tab with its groups and buttons
+                }
+                GC.KeepAlive(active);                     // keep both objects until the work is done
+                GC.KeepAlive(tab);
             }
 
-            if (tab == null)
+            if (!found)
             {
                 MessageBox.Show("The tab \"" + TabName + "\" was not found. Nothing to remove.",
                     "Remove ribbon tab", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            if (isOpen)
+            {
+                MessageBox.Show("The tab \"" + TabName + "\" is open now. Click another ribbon tab, for example Home, then run this script again.",
+                    "Remove ribbon tab", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
 
-            tab.Remove();                              // removes the tab with its groups and buttons
             MessageBox.Show("The tab \"" + TabName + "\" was removed.\r\n\r\nIf it is still visible, restart Eplan.",
                 "Remove ribbon tab", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }

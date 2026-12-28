@@ -38,6 +38,7 @@ _Screenshots are the message windows from a run in Eplan 2026._
 - Adding a **tooltip** and a longer description
 - Finding where a script is saved: a few tries (`[CallerFilePath]`, a stack trace) and, when those fail, asking the user to select a file with an `OpenFileDialog`
 - Making setup **safe to run twice**, and a matching **remove** script
+- Opening the ribbon with `new RibbonBar(false)` inside a `using` block, and why that matters
 
 ## Keep the files together
 
@@ -60,11 +61,32 @@ To skip the question, type your folder into the `ScriptFolder` option at the top
 ## How to load it
 
 1. Copy the whole example folder to your computer.
-2. In Eplan, go to File > Extras > Interfaces, choose **Run** (under Scripts), and select `RibbonSetup.cs`.
+2. Close your projects. In Eplan, go to File > Extras > Interfaces, choose **Run** (under Scripts), and select `RibbonSetup.cs`.
 3. If an "Open" window appears, select `ButtonHello.cs` in the folder with the example files. Then look for the **Demo Tools** tab. If it does not appear, restart Eplan.
 4. Click the buttons. To undo, run `RibbonRemove.cs` the same way (File > Extras > Interfaces > Run).
 
 New to scripts? See [How to run a script](../../docs/running-scripts.md) for the menu path and a Quick Access shortcut, and [Getting started](../../docs/getting-started.md).
+
+## Open the ribbon the safe way
+
+`RibbonBar` takes one value, `true` or `false`. Use **`false`**, inside a `using` block:
+
+```csharp
+using (RibbonBar bar = new RibbonBar(false))
+{
+    // change the ribbon here
+}
+```
+
+With `true`, Eplan builds the ribbon again when .NET throws the `RibbonBar` object away. A script cannot choose that moment, so it can come while the ribbon is still in use, and Eplan can then close unexpectedly. An earlier version of this example used `true`. If you copied it into your own script, change it to `false`.
+
+The scripts here also do three small things to be careful:
+
+- They keep every ribbon object in a list until the work is finished.
+- They look the group up again for each button instead of holding on to an older one.
+- They never change the tab that is open on the screen. If your tab is open, they ask you to click another tab first.
+
+It is a good habit to save your work and close your projects before you run any script that changes the ribbon.
 
 ## About the icons
 
@@ -91,6 +113,8 @@ Ribbon icons are **SVG** pictures. An SVG file is a text file that describes a s
 When this example was tested in Eplan 2026.0.3, the setup could not find its own folder automatically, so it asked for `ButtonHello.cs` (the finished message said "found by: you chose it"). After that the tab was created, both buttons started their scripts, and `RibbonRemove.cs` removed the tab.
 
 The same run in Eplan 2027.0.3 (2026-11-18, with an Eplan sample project open) behaved the same way: the setup asked for `ButtonHello.cs`, and then reported that the tab was added. The **Demo Tools** tab was on the ribbon straight away, without restarting Eplan, with the **Examples** group and both buttons and their icons. "Say hello" and "Show time" each opened their message window, and `RibbonRemove.cs` removed the tab, which was gone from the ribbon right away. Whether a restart is ever needed was not tested, so the README still says to restart if the tab does not appear.
+
+The setup and remove scripts were changed on 2026-12-28 to `new RibbonBar(false)` and run again in 2026.0.3 and 2027.0.3, under a temporary tab name: add, replace and remove all worked, and the other tabs stayed as they were.
 
 ## Ideas to extend
 

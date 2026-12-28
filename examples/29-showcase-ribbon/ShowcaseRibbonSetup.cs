@@ -3,7 +3,7 @@
 // Purpose   : Add one ribbon tab with a button for each example in this repository, so you can try them all with one click.
 // You learn : Building a ribbon from a table of data, grouping buttons, icons from SVG files, safe re-running
 // Level     : Intermediate
-// Tested in : Compile-checked against Eplan Electric P8 2026.0.3 and 2027.0.3 (run in Eplan 2027: see README)
+// Tested in : Compile-checked against Eplan Electric P8 2026.0.3 and 2027.0.3 (run in Eplan 2026 and 2027: see README)
 // Author    : Justin Walz
 // License   : MIT (see LICENSE in the repo root)
 //
@@ -115,11 +115,23 @@ public class ShowcaseRibbonSetup
 
         try
         {
-            RibbonBar bar = new RibbonBar(true);
-
-            RibbonTab existing = FindTab(bar, TabName);
-            if (existing != null)
+            // Open the ribbon with "false" and "using": example 05 explains why.
+            bool exists;
+            bool isOpen;
+            using (RibbonBar bar = new RibbonBar(false))
             {
+                exists = FindTab(bar, TabName) != null;
+                isOpen = OpenTabName(bar) == TabName;
+            }
+
+            if (exists)
+            {
+                if (isOpen)
+                {
+                    Say("Open another tab first",
+                        "The tab \"" + TabName + "\" is open now. Click another ribbon tab, for example Home, then run this script again.");
+                    return;
+                }
                 DialogResult answer = MessageBox.Show(
                     "The tab \"" + TabName + "\" already exists. Replace it?",
                     "Showcase ribbon", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
@@ -127,51 +139,51 @@ public class ShowcaseRibbonSetup
                 {
                     return;
                 }
-                existing.Remove();
             }
 
-            RibbonTab tab = bar.AddTab(TabName);
-
-            // Groups are created the first time a button names them, in the order of the table.
-            Dictionary<string, RibbonCommandGroup> groups = new Dictionary<string, RibbonCommandGroup>();
             int added = 0;
             List<string> missing = new List<string>();
 
-            foreach (ShowcaseButton b in Buttons())
+            using (RibbonBar bar = new RibbonBar(false))
             {
-                string scriptPath = Path.Combine(examples, b.Script);
-                if (!File.Exists(scriptPath))
+                if (exists)
                 {
-                    missing.Add(b.Script);              // skip a button whose script is not there
-                    continue;
+                    FindTab(bar, TabName).Remove();
                 }
+                Keep(bar.AddTab(TabName));
 
-                RibbonCommandGroup group;
-                if (!groups.TryGetValue(b.Group, out group))
+                foreach (ShowcaseButton b in Buttons())
                 {
-                    group = tab.AddCommandGroup(b.Group);
-                    groups[b.Group] = group;
-                }
+                    string scriptPath = Path.Combine(examples, b.Script);
+                    if (!File.Exists(scriptPath))
+                    {
+                        missing.Add(b.Script);              // skip a button whose script is not there
+                        continue;
+                    }
 
-                RibbonCommandInfo info = new RibbonCommandInfo(b.Text, "ExecuteScript /ScriptFile:\"" + scriptPath + "\"");
-                info.Tooltip = b.Text;
-                info.Description = b.Tip;
+                    // Groups are created the first time a button names them, in the order of the table.
+                    RibbonCommandGroup group = GetGroup(bar, TabName, b.Group);
 
-                string iconFolder = Path.Combine(setupFolder, "icons");
-                RibbonIcon icon = LoadIcon(Path.Combine(iconFolder, b.Script.Substring(0, 2) + ".svg"));     // the button's own icon
-                if (icon == null)
-                {
-                    icon = LoadIcon(Path.Combine(iconFolder, IconFor(b.Group)));                              // else the group's icon
+                    RibbonCommandInfo info = Keep(new RibbonCommandInfo(b.Text, "ExecuteScript /ScriptFile:\"" + scriptPath + "\""));
+                    info.Tooltip = b.Text;
+                    info.Description = b.Tip;
+
+                    string iconFolder = Path.Combine(setupFolder, "icons");
+                    RibbonIcon icon = Keep(LoadIcon(Path.Combine(iconFolder, b.Script.Substring(0, 2) + ".svg")));     // the button's own icon
+                    if (icon == null)
+                    {
+                        icon = Keep(LoadIcon(Path.Combine(iconFolder, IconFor(b.Group))));                              // else the group's icon
+                    }
+                    if (icon != null)
+                    {
+                        Keep(group.AddCommand(info, icon));
+                    }
+                    else
+                    {
+                        Keep(group.AddCommand(info));
+                    }
+                    added++;
                 }
-                if (icon != null)
-                {
-                    group.AddCommand(info, icon);
-                }
-                else
-                {
-                    group.AddCommand(info);
-                }
-                added++;
             }
 
             string text = "The tab \"" + TabName + "\" was added with " + added + " buttons.\r\n\r\nExamples folder:\r\n" + examples +
@@ -186,6 +198,10 @@ public class ShowcaseRibbonSetup
         catch (Exception ex)
         {
             Say("Showcase ribbon failed", ex.Message);
+        }
+        finally
+        {
+            Kept.Clear();
         }
     }
 
@@ -213,11 +229,57 @@ public class ShowcaseRibbonSetup
         }
     }
 
+    // Every ribbon object we get goes into this list and stays there until we are finished.
+    // Why: .NET throws away objects nobody uses any more, at a moment we cannot choose. For ribbon objects
+    // that can be in the middle of our work, so we hold on to all of them until the ribbon is done.
+    private static readonly List<object> Kept = new List<object>();
+
+    private static T Keep<T>(T item) where T : class
+    {
+        if (item != null)
+        {
+            Kept.Add(item);
+        }
+        return item;
+    }
+
+    // The name of the tab that is open on the screen now, or "".
+    private static string OpenTabName(RibbonBar bar)
+    {
+        try
+        {
+            RibbonTab active = Keep(bar.ActiveTab);
+            return active == null ? "" : active.Name;
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
+    // Looks the group up again each time we need it, instead of holding on to an older one:
+    // after a change, the ribbon hands out fresh objects. Creates the group when it is not there yet.
+    private static RibbonCommandGroup GetGroup(RibbonBar bar, string tabName, string groupName)
+    {
+        RibbonTab tab = FindTab(bar, tabName);
+        RibbonCommandGroup group = null;
+        try
+        {
+            group = Keep(tab.GetCommandGroup(groupName));
+        }
+        catch (Exception)
+        {
+            group = null;                             // not there yet
+        }
+        return group ?? Keep(tab.AddCommandGroup(groupName));
+    }
+
+    // GetTab may throw or return nothing when the tab does not exist, so we wrap it.
     private static RibbonTab FindTab(RibbonBar bar, string name)
     {
         try
         {
-            return bar.GetTab(name);
+            return Keep(bar.GetTab(name));
         }
         catch (Exception)
         {

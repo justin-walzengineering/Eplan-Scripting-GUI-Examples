@@ -1,6 +1,6 @@
 # 29 - Showcase ribbon: one tab to try every example
 
-**Level:** Intermediate  **Files:** [ShowcaseRibbonSetup.cs](ShowcaseRibbonSetup.cs), [ShowcaseRibbonRemove.cs](ShowcaseRibbonRemove.cs), [icons/](icons/)  **Status:** Run in Eplan 2027
+**Level:** Intermediate  **Files:** [ShowcaseRibbonSetup.cs](ShowcaseRibbonSetup.cs), [ShowcaseRibbonRemove.cs](ShowcaseRibbonRemove.cs), [icons/](icons/)  **Status:** Run in Eplan 2026 and 2027
 
 ![The Script Examples tab on Eplan's ribbon, with four groups and 27 buttons](screenshot.png)
 
@@ -30,10 +30,10 @@ Example 05 explains the basics of ribbons with two buttons. This one builds a bi
 ## How to load it
 
 1. Keep the whole repository folder together on your computer (the `examples` folder with all the numbered folders). The buttons run the scripts in their folders.
-2. Open Eplan and a **copy of a demo project**. Most examples need a project to be open.
+2. Open Eplan and close any open projects.
 3. Go to File > Extras > Interfaces, choose **Run** (under Scripts), and select `ShowcaseRibbonSetup.cs` in the folder `29-showcase-ribbon`. If a second "Open" window appears, select `ShowcaseRibbonSetup.cs` again. The script uses its folder to find the others.
 4. When the message says the tab was created, **restart Eplan**. Ribbon changes appear after a restart.
-5. Open the **Script Examples** tab and click any button.
+5. Open a **copy of a demo project** (most examples need one), then the **Script Examples** tab, and click any button.
 
 To remove the tab, run `ShowcaseRibbonRemove.cs` the same way.
 
@@ -43,6 +43,7 @@ New to scripts? See [How to run a script](../../docs/running-scripts.md).
 
 ## Good to know
 
+- Close your projects before you run the setup or the remove script, and open one again afterwards. The scripts open the ribbon with `new RibbonBar(false)`; [example 05](../05-ribbon-tab/README.md) explains why. An earlier version used `true`, which could make Eplan close unexpectedly.
 - Some examples change project data (19 Renumber, 23 Bulk edit, 24 CSV import). Each one asks for confirmation and tells you to use a copy. Try them on a copy of a project.
 - The ribbon is stored in your Eplan user settings, not in a project.
 - If you want the tab to skip the "select the file" question, type the path of the `examples` folder into the `ExamplesFolder` option at the top of `ShowcaseRibbonSetup.cs`.
@@ -52,8 +53,8 @@ New to scripts? See [How to run a script](../../docs/running-scripts.md).
 
 | Eplan version | Compiles | Run in Eplan |
 |---------------|----------|--------------|
-| 2026.0.3 | Yes | Pending |
-| 2027.0.3 | Yes | Yes (run 2026-11-17: tab created, Eplan restarted, the tab, groups and icons appeared, and the buttons started the examples) |
+| 2026.0.3 | Yes | Setup and remove (run 2026-12-28: tab with all 27 buttons added, replaced and removed; the buttons were not clicked in this version) |
+| 2027.0.3 | Yes | Yes (run 2026-11-17: tab created, Eplan restarted, the tab, groups and icons appeared, and the buttons started the examples; the changed setup and remove scripts were run again 2026-12-28) |
 
 ## Ideas to extend
 

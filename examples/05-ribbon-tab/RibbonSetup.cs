@@ -1,7 +1,7 @@
 // ============================================================
 // Example   : 05 - Ribbon tab, group and buttons with icons (setup script)
 // Purpose   : Create your own tab on Eplan's ribbon, with a group and two buttons that run scripts, each with an icon from an SVG file.
-// You learn : RibbonBar, RibbonTab, RibbonCommandGroup, RibbonCommandInfo, RibbonIcon, ExecuteScript, safe re-running
+// You learn : RibbonBar (and why to open it with "false"), RibbonTab, RibbonCommandGroup, RibbonCommandInfo, RibbonIcon, ExecuteScript, safe re-running
 // Level     : Beginner
 // Tested in : Compile-checked against Eplan Electric P8 2026.0.3 and 2027.0.3 (run in Eplan 2026.0.3: see README)
 // Author    : Justin Walz
@@ -18,6 +18,7 @@
 // ============================================================
 
 using System;
+using System.Collections.Generic;                  // List
 using System.Diagnostics;                          // StackTrace: which code is running, and from which file
 using System.IO;                                   // Path, File, Directory
 using System.Runtime.CompilerServices;             // CallerFilePath: lets a script ask "which file am I?"
@@ -57,14 +58,28 @@ public class RibbonSetupDemo
 
         try
         {
-            // 2. Open the ribbon for changes. "true" asks Eplan to refresh it after each change.
-            RibbonBar bar = new RibbonBar(true);
-
-            // 3. Is our tab already there from an earlier run? If so, ask before replacing it,
-            //    so running this script twice never creates two tabs.
-            RibbonTab existing = FindTab(bar, TabName);
-            if (existing != null)
+            // 2. Open the ribbon and look: is our tab already there from an earlier run?
+            //    "false" is important. With "true", Eplan builds the whole ribbon again when .NET throws the
+            //    RibbonBar object away. That can happen at any moment, also while the ribbon is in use, and can
+            //    close Eplan unexpectedly. With "false" and "using", we decide when we are finished.
+            bool exists;
+            bool isOpen;
+            using (RibbonBar bar = new RibbonBar(false))
             {
+                exists = FindTab(bar, TabName) != null;
+                isOpen = OpenTabName(bar) == TabName;
+            }
+
+            // 3. If the tab is there, ask before replacing it, so running this script twice never creates two tabs.
+            //    The question comes after the "using" block, so the ribbon is not held open while it waits.
+            if (exists)
+            {
+                if (isOpen)
+                {
+                    Say("Open another tab first",
+                        "The tab \"" + TabName + "\" is open now. Click another ribbon tab, for example Home, then run this script again.");
+                    return;
+                }
                 DialogResult answer = MessageBox.Show(
                     "The tab \"" + TabName + "\" already exists. Replace it?",
                     "Ribbon setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
@@ -72,18 +87,25 @@ public class RibbonSetupDemo
                 {
                     return;
                 }
-                existing.Remove();
             }
 
-            // 4. A ribbon is built in three levels: TAB > GROUP > BUTTON.
-            RibbonTab tab = bar.AddTab(TabName);
-            RibbonCommandGroup group = tab.AddCommandGroup(GroupName);
+            using (RibbonBar bar = new RibbonBar(false))
+            {
+                if (exists)
+                {
+                    FindTab(bar, TabName).Remove();
+                }
 
-            // 5. Add the buttons. Each one runs a script file when clicked.
-            AddButton(group, "Say hello", folder, "ButtonHello.cs", "hello.svg",
-                "Say hello", "Shows a friendly message. This button runs ButtonHello.cs.");
-            AddButton(group, "Show time", folder, "ButtonTime.cs", "time.svg",
-                "Show the time", "Shows the current date and time. This button runs ButtonTime.cs.");
+                // 4. A ribbon is built in three levels: TAB > GROUP > BUTTON.
+                //    AddButton creates the group when it adds the first button.
+                Keep(bar.AddTab(TabName));
+
+                // 5. Add the buttons. Each one runs a script file when clicked.
+                AddButton(bar, "Say hello", folder, "ButtonHello.cs", "hello.svg",
+                    "Say hello", "Shows a friendly message. This button runs ButtonHello.cs.");
+                AddButton(bar, "Show time", folder, "ButtonTime.cs", "time.svg",
+                    "Show the time", "Shows the current date and time. This button runs ButtonTime.cs.");
+            }
 
             Say("Ribbon created",
                 "The tab \"" + TabName + "\" was added.\r\n\r\nScripts folder:\r\n" + folder +
@@ -94,17 +116,21 @@ public class RibbonSetupDemo
         {
             Say("Ribbon setup failed", ex.Message);
         }
+        finally
+        {
+            Kept.Clear();                             // finished: now .NET may throw the ribbon objects away
+        }
     }
 
-    // Adds one button to a group.
-    //   group       - the group to add the button to
+    // Adds one button to our group.
+    //   bar         - the open ribbon
     //   text        - the words under the button
     //   folder      - where the script and icon files are
     //   scriptName  - the script file the button runs
     //   iconName    - the .svg file in the "icons" folder
     //   tooltip     - the short text shown when the mouse rests on the button
     //   description - the longer text under the tooltip
-    private static void AddButton(RibbonCommandGroup group, string text, string folder,
+    private static void AddButton(RibbonBar bar, string text, string folder,
                                   string scriptName, string iconName, string tooltip, string description)
     {
         // The "command line" tells Eplan what to do on a click. ExecuteScript runs a script file.
@@ -113,20 +139,21 @@ public class RibbonSetupDemo
         string commandLine = "ExecuteScript /ScriptFile:\"" + scriptPath + "\"";
 
         // RibbonCommandInfo bundles everything about a button into one object.
-        RibbonCommandInfo info = new RibbonCommandInfo(text, commandLine);
+        RibbonCommandInfo info = Keep(new RibbonCommandInfo(text, commandLine));
         info.Tooltip = tooltip;
         info.Description = description;
 
         // The icon: read the .svg file and hand its text to Eplan.
         // If the file is missing we still add the button, just without an image.
-        RibbonIcon icon = LoadIcon(Path.Combine(Path.Combine(folder, "icons"), iconName));
+        RibbonIcon icon = Keep(LoadIcon(Path.Combine(Path.Combine(folder, "icons"), iconName)));
+        RibbonCommandGroup group = GetGroup(bar, TabName, GroupName);
         if (icon != null)
         {
-            group.AddCommand(info, icon);
+            Keep(group.AddCommand(info, icon));
         }
         else
         {
-            group.AddCommand(info);
+            Keep(group.AddCommand(info));
         }
     }
 
@@ -147,12 +174,57 @@ public class RibbonSetupDemo
         }
     }
 
+    // Every ribbon object we get goes into this list and stays there until we are finished.
+    // Why: .NET throws away objects nobody uses any more, at a moment we cannot choose. For ribbon objects
+    // that can be in the middle of our work, so we hold on to all of them until the ribbon is done.
+    private static readonly List<object> Kept = new List<object>();
+
+    private static T Keep<T>(T item) where T : class
+    {
+        if (item != null)
+        {
+            Kept.Add(item);
+        }
+        return item;
+    }
+
+    // The name of the tab that is open on the screen now, or "".
+    private static string OpenTabName(RibbonBar bar)
+    {
+        try
+        {
+            RibbonTab active = Keep(bar.ActiveTab);
+            return active == null ? "" : active.Name;
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
+    // Looks the group up again each time we need it, instead of holding on to an older one:
+    // after a change, the ribbon hands out fresh objects. Creates the group when it is not there yet.
+    private static RibbonCommandGroup GetGroup(RibbonBar bar, string tabName, string groupName)
+    {
+        RibbonTab tab = FindTab(bar, tabName);
+        RibbonCommandGroup group = null;
+        try
+        {
+            group = Keep(tab.GetCommandGroup(groupName));
+        }
+        catch (Exception)
+        {
+            group = null;                             // not there yet
+        }
+        return group ?? Keep(tab.AddCommandGroup(groupName));
+    }
+
     // GetTab may throw or return nothing when the tab does not exist, so we wrap it.
     private static RibbonTab FindTab(RibbonBar bar, string name)
     {
         try
         {
-            return bar.GetTab(name);
+            return Keep(bar.GetTab(name));
         }
         catch (Exception)
         {
